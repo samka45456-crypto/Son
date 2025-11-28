@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title id="title">SONY HD</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: #000;
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+            font-family: Arial, sans-serif;
+        }
+
+        #player-container {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            background: #000;
+            cursor: none; /* Hide cursor when controls are hidden */
+        }
+
+        #video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: #000;
+        }
+
+        #controls {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(transparent, rgba(0,0,0,0.9));
+            padding: 15px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 100;
+            pointer-events: auto;
+        }
+
+        #controls.visible {
+            opacity: 1;
+        }
+
+        .control-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+        }
+
+        .control-left {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .control-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 4px;
+            font-size: 16px;
+            transition: background 0.2s;
+        }
+
+        .btn:hover {
+            background: rgba(255,255,255,0.2);
+        }
+
+        #volume-control {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        #volume-slider {
+            width: 60px;
+            height: 4px;
+            background: rgba(255,255,255,0.3);
+            border-radius: 2px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 18px;
+            z-index: 150;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 30px;
+            height: 30px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        #error-msg {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(220, 53, 69, 0.9);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            z-index: 200;
+            display: none;
+        }
+
+        /* Unmute overlay */
+        #unmute-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 50;
+            cursor: pointer;
+            transition: opacity 0.3s;
+        }
+
+        #unmute-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #unmute-button {
+            background: rgba(0,0,0,0.7);
+            color: white;
+            border: 2px solid white;
+            border-radius: 50%;
+            width: 80px;
+            height: 80px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 40px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        #unmute-button:hover {
+            transform: scale(1.1);
+        }
+
+        /* Mobile responsive - Overlay controls */
+        @media (max-width: 768px) {
+            #controls {
+                position: fixed !important;
+                bottom: 0 !important;
+                left: 0 !important;
+                right: 0 !important;
+                opacity: 1 !important;
+                background: rgba(0,0,0,0.8) !important;
+                padding: 15px !important;
+                transform: none !important;
+                transition: opacity 0.3s ease !important;
+                border-top: 1px solid rgba(255,255,255,0.1);
+                z-index: 1000 !important;
+            }
+            
+            #controls.hide-mobile {
+                opacity: 0 !important;
+            }
+            
+            .control-bar {
+                display: flex;
+                flex-direction: row;
+                justify-content: space-between;
+                align-items: center;
+                gap: 10px;
+                max-width: 100%;
+            }
+            
+            .control-left {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                flex: 1;
+            }
+            
+            .control-right {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                flex: 1;
+                justify-content: flex-end;
+            }
+            
+            .btn {
+                min-width: 35px;
+                min-height: 35px;
+                font-size: 16px;
+                padding: 6px;
+            }
+            
+            #volume-slider {
+                width: 40px;
+            }
+            
+            #volume-control {
+                gap: 5px;
+            }
+
+            #unmute-button {
+                width: 60px;
+                height: 60px;
+                font-size: 30px;
+            }
+        }
+
+        /* Touch devices - auto hide controls */
+        @media (pointer: coarse) {
+            #controls {
+                position: fixed !important;
+                bottom: 0 !important;
+                transition: opacity 0.3s ease !important;
+            }
+            
+            #controls.hide-mobile {
+                opacity: 0 !important;
+            }
+        }
+        
+        /* Very small screens */
+        @media (max-width: 480px) {
+            #controls {
+                padding: 12px 8px !important;
+            }
+            
+            .control-bar {
+                gap: 8px;
+            }
+            
+            .btn {
+                min-width: 32px;
+                min-height: 32px;
+                font-size: 14px;
+            }
+
+            #unmute-button {
+                width: 50px;
+                height: 50px;
+                font-size: 24px;
+            }
+        }
+
+        /* Fullscreen mode - overlay controls with auto-hide */
+        :fullscreen #controls,
+        :-webkit-full-screen #controls,
+        :-moz-full-screen #controls {
+            opacity: 1 !important;
+            position: fixed !important;
+            bottom: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            z-index: 2147483647 !important;
+            background: rgba(0,0,0,0.7) !important;
+            transition: opacity 0.3s ease !important;
+        }
+        
+        :fullscreen #controls.hide-mobile,
+        :-webkit-full-screen #controls.hide-mobile,
+        :-moz-full-screen #controls.hide-mobile {
+            opacity: 0 !important;
+        }
+
+        :fullscreen #player-container,
+        :-webkit-full-screen #player-container,
+        :-moz-full-screen #player-container {
+            width: 100vw !important;
+            height: 100vh !important;
+        }
+
+        :fullscreen #video,
+        :-webkit-full-screen #video,
+        :-moz-full-screen #video {
+            width: 100% !important;
+            height: 100% !important;
+        }
+    </style>
+</head>
+<body>
+    <div id="player-container">
+        <video id="video" playsinline webkit-playsinline muted autoplay></video>
+        
+        <div id="unmute-overlay">
+            <div id="unmute-button">🔇</div>
+        </div>
+        
+        <div id="loading">
+            <span class="spinner"></span>
+            Loading stream...
+        </div>
+        
+        <div id="error-msg">
+            <h3>Stream Error</h3>
+            <p id="error-text"></p>
+            <button onclick="retryStream()" class="btn" style="background: white; color: red; margin-top: 10px;">Retry</button>
+        </div>
+        
+        <div id="controls">
+            <div class="control-bar">
+                <div class="control-left">
+                    <button id="play-btn" class="btn">⏸</button>
+                    <div id="volume-control">
+                        <button id="mute-btn" class="btn">🔊</button>
+                        <input type="range" id="volume-slider" min="0" max="1" step="0.1" value="1">
+                    </div>
+                </div>
+                <div class="control-right">
+                    <button id="zoom-btn" class="btn">🔍</button>
+                    <button id="fullscreen-btn" class="btn">⛶</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.4.14/dist/hls.min.js"></script>
+    
+    <script>
+        let hls = null;
+        let video = null;
+        let currentChannel = null;
+        let zoomLevel = 1;
+        let zoomStates = [1, 1.2, 1.4];
+        let currentZoomIndex = 0;
+        let hideControlsTimeout = null;
+        let isMouseMoving = false;
+        let mouseMoveTimer = null;
+
+        // PHP se data JavaScript me pass karna
+        const channelData = {"id":"sony-hd","title":"SONY HD","logo":"https:\/\/jiotvimages.cdn.jio.com\/dare_images\/images\/Sony_HD.png","genre":"Entertainment","language":"Hindi","m3u8":"https:\/\/dishmt.slivcdn.com\/hls\/live\/2011671-b\/SETHD\/master.m3u8?hdnea=exp=1764376319~acl=\/*~id=02080751687238625348550728287002~hmac=eccfbc31d5412accab096391167341b046bc364cd58bcf2c6deaf02b19a550c9"};
+
+        const initError = null;
+
+        async function initPlayer() {
+            video = document.getElementById('video');
+            
+            try {
+                if (initError) {
+                    throw new Error(initError);
+                }
+
+                if (channelData) {
+                    currentChannel = channelData;
+                    document.getElementById('title').textContent = currentChannel.title;
+                    setupControls();
+                    loadStream();
+                } else {
+                    throw new Error('No channel data available');
+                }
+            } catch (error) {
+                console.error('Initialization error:', error);
+                showError(error.message);
+            }
+        }
+
+        function setupControls() {
+            const playBtn = document.getElementById('play-btn');
+            const muteBtn = document.getElementById('mute-btn');
+            const volumeSlider = document.getElementById('volume-slider');
+            const zoomBtn = document.getElementById('zoom-btn');
+            const fullscreenBtn = document.getElementById('fullscreen-btn');
+            const unmuteOverlay = document.getElementById('unmute-overlay');
+            const unmuteButton = document.getElementById('unmute-button');
+            const playerContainer = document.getElementById('player-container');
+            const controls = document.getElementById('controls');
+
+            // Auto-hide controls functionality
+            function showControls() {
+                controls.classList.add('visible');
+                playerContainer.style.cursor = 'default';
+                resetHideControlsTimer();
+            }
+
+            function hideControls() {
+                controls.classList.remove('visible');
+                playerContainer.style.cursor = 'none';
+            }
+
+            function resetHideControlsTimer() {
+                if (hideControlsTimeout) {
+                    clearTimeout(hideControlsTimeout);
+                }
+                hideControlsTimeout = setTimeout(hideControls, 3000); // 3 seconds
+            }
+
+            // Mouse movement detection
+            function handleMouseMove() {
+                if (!isMouseMoving) {
+                    showControls();
+                }
+                
+                isMouseMoving = true;
+                
+                if (mouseMoveTimer) {
+                    clearTimeout(mouseMoveTimer);
+                }
+                
+                mouseMoveTimer = setTimeout(() => {
+                    isMouseMoving = false;
+                }, 200);
+            }
+
+            // Event listeners for mouse movement
+            playerContainer.addEventListener('mousemove', handleMouseMove);
+            controls.addEventListener('mousemove', handleMouseMove);
+            
+            // Show controls when interacting with control elements
+            controls.addEventListener('mouseenter', showControls);
+            controls.addEventListener('mouseleave', () => {
+                // Don't hide immediately when leaving controls, wait for timer
+                resetHideControlsTimer();
+            });
+
+            // Unmute overlay functionality
+            function updateUnmuteOverlay() {
+                if (video.muted) {
+                    unmuteOverlay.classList.remove('hidden');
+                } else {
+                    unmuteOverlay.classList.add('hidden');
+                }
+            }
+
+            unmuteOverlay.addEventListener('click', () => {
+                video.muted = false;
+                updateMuteButton();
+                updateUnmuteOverlay();
+            });
+
+            playBtn.addEventListener('click', togglePlay);
+            muteBtn.addEventListener('click', toggleMute);
+            volumeSlider.addEventListener('input', (e) => {
+                video.volume = e.target.value;
+                updateMuteButton();
+            });
+            zoomBtn.addEventListener('click', toggleZoom);
+            fullscreenBtn.addEventListener('click', toggleFullscreen);
+
+            video.addEventListener('play', () => {
+                playBtn.textContent = '⏸';
+                hideLoading();
+            });
+
+            video.addEventListener('pause', () => {
+                playBtn.textContent = '▶';
+            });
+
+            video.addEventListener('volumechange', () => {
+                updateMuteButton();
+                updateUnmuteOverlay();
+            });
+
+            video.addEventListener('waiting', showLoading);
+            video.addEventListener('canplay', hideLoading);
+            
+            // Mobile control auto-hide functionality
+            let hideMobileTimer;
+            
+            function showMobileControls() {
+                controls.classList.remove('hide-mobile');
+                
+                if (hideMobileTimer) {
+                    clearTimeout(hideMobileTimer);
+                }
+                
+                hideMobileTimer = setTimeout(() => {
+                    controls.classList.add('hide-mobile');
+                }, 3000);
+            }
+            
+            function hideMobileControls() {
+                controls.classList.add('hide-mobile');
+            }
+            
+            // Show controls on video tap/click
+            video.addEventListener('click', showMobileControls);
+            video.addEventListener('touchstart', showMobileControls);
+            
+            // Show controls when interacting with control elements
+            controls.addEventListener('click', (e) => {
+                e.stopPropagation();
+                showMobileControls();
+            });
+            
+            // Show controls initially for 3 seconds
+            setTimeout(() => {
+                showControls();
+                showMobileControls();
+            }, 500);
+
+            // Initialize mute state and overlay
+            updateMuteButton();
+            updateUnmuteOverlay();
+        }
+
+        function loadStream() {
+            showLoading();
+
+            // Build proxy URL (stream_proxy.php expected in same folder)
+            const proxyBase = 'https://allinonereborn.online/livtest2/stream_proxy.php?url=';
+            // IMPORTANT: encode once here (player will call proxy which expects encoded original)
+            const proxyUrl = proxyBase + encodeURIComponent(currentChannel.m3u8);
+
+            if (Hls.isSupported()) {
+                hls = new Hls({
+                    maxBufferLength: 20,
+                    maxMaxBufferLength: 30,
+                    maxBufferSize: 30 * 1000 * 1000,
+                    maxBufferHole: 0.3,
+                    lowLatencyMode: true,
+                    backBufferLength: 30,
+                    manifestLoadingTimeOut: 8000,
+                    manifestLoadingMaxRetry: 2,
+                    levelLoadingTimeOut: 8000,
+                    levelLoadingMaxRetry: 2,
+                    fragLoadingTimeOut: 15000,
+                    fragLoadingMaxRetry: 2,
+                    abrEwmaDefaultEstimate: 300000,
+                    abrEwmaSlowVoD: 5,
+                    abrEwmaFastVoD: 5,
+                    abrEwmaSlowLive: 12,
+                    abrEwmaFastLive: 8,
+                    abrBandWidthFactor: 0.85,
+                    abrBandWidthUpFactor: 0.6,
+                    startLevel: 0,
+                    capLevelToPlayerSize: true,
+                    capLevelOnFPSDrop: true,
+                    enableWorker: false,
+                    enableSoftwareAES: false
+                });
+
+                hls.loadSource(proxyUrl);
+                hls.attachMedia(video);
+
+                hls.on(Hls.Events.MANIFEST_PARSED, onManifestParsed);
+                hls.on(Hls.Events.ERROR, onHlsError);
+                
+            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                video.src = proxyUrl;
+                video.addEventListener('loadedmetadata', () => {
+                    hideLoading();
+                });
+            } else {
+                showError('HLS not supported in this browser');
+            }
+        }
+
+        function onManifestParsed(event, data) {
+            hideLoading();
+            
+            video.play().catch(e => {
+                console.warn('Autoplay blocked:', e);
+            });
+        }
+
+        function onHlsError(event, data) {
+            console.error('HLS Error:', data);
+            
+            if (data.fatal) {
+                switch (data.type) {
+                    case Hls.ErrorTypes.NETWORK_ERROR:
+                        showError('Network error - retrying...');
+                        setTimeout(() => {
+                            hls.startLoad();
+                        }, 2000);
+                        break;
+                    case Hls.ErrorTypes.MEDIA_ERROR:
+                        showError('Media error - recovering...');
+                        hls.recoverMediaError();
+                        break;
+                    default:
+                        showError(`Playback error: ${data.details}`);
+                        break;
+                }
+            }
+        }
+
+        function togglePlay() {
+            if (video.paused) {
+                video.play();
+            } else {
+                video.pause();
+            }
+        }
+
+        function toggleMute() {
+            video.muted = !video.muted;
+            updateMuteButton();
+        }
+
+        function updateMuteButton() {
+            const muteBtn = document.getElementById('mute-btn');
+            if (video.muted || video.volume === 0) {
+                muteBtn.textContent = '🔇';
+            } else if (video.volume < 0.5) {
+                muteBtn.textContent = '🔉';
+            } else {
+                muteBtn.textContent = '🔊';
+            }
+        }
+
+        function toggleZoom() {
+            currentZoomIndex = (currentZoomIndex + 1) % zoomStates.length;
+            zoomLevel = zoomStates[currentZoomIndex];
+            
+            video.style.transform = `scale(${zoomLevel})`;
+            video.style.transformOrigin = 'center center';
+            
+            const zoomBtn = document.getElementById('zoom-btn');
+            if (zoomLevel === 1) {
+                zoomBtn.textContent = '🔍';
+            } else if (zoomLevel === 1.2) {
+                zoomBtn.textContent = '🔍+';
+            } else {
+                zoomBtn.textContent = '🔍++';
+            }
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.getElementById('player-container').requestFullscreen().catch(e => {
+                    console.warn('Fullscreen failed:', e);
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        function showLoading() {
+            document.getElementById('loading').style.display = 'block';
+        }
+
+        function hideLoading() {
+            document.getElementById('loading').style.display = 'none';
+        }
+
+        function showError(message) {
+            hideLoading();
+            document.getElementById('error-text').textContent = message;
+            document.getElementById('error-msg').style.display = 'block';
+        }
+
+        function hideError() {
+            document.getElementById('error-msg').style.display = 'none';
+        }
+
+        function retryStream() {
+            hideError();
+            if (hls) {
+                hls.destroy();
+            }
+            loadStream();
+        }
+
+        document.addEventListener('DOMContentLoaded', initPlayer);
+    </script>
+</body>
+<script disable-devtool-auto src='https://cdn.jsdelivr.net/npm/disable-devtool@latest'></script>
+<script disable-devtool-auto src='https://cdn.jsdelivr.net/npm/disable-devtool@latest'></script>
+<script disable-devtool-auto src='https://cdn.jsdelivr.net/npm/disable-devtool@latest'></script>
+<script disable-devtool-auto src='https://cdn.jsdelivr.net/npm/disable-devtool@latest'></script>
+</html>
